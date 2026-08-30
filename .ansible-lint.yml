@@ -1,0 +1,11 @@
+---
+skip_list:
+  - command-instead-of-shell
+  - schema[meta]
+  - yaml[empty-lines]
+  - yaml[line-length]
+  - yaml[comments]
+exclude_paths:
+  - .git/
+  - .vagrant/
+  - .venv/

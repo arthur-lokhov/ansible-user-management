@@ -1,0 +1,37 @@
+# Ansible collections and role symlink for development
+.ansible/
+
+# Ansible
+*.retry
+*.pyc
+__pycache__/
+.vault_pass
+.vault_password
+
+# Molecule
+.molecule/
+.cache/
+*.log
+
+# SSH keys fetched by this role
+ssh-keys/
+
+# Vagrant
+.vagrant/
+vagrant*.log
+VBoxHeadless*.log
+
+# Virtual environment
+.venv/
+venv/
+
+# IDE
+.idea/
+*.swp
+*.swo
+*~
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

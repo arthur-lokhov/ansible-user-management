@@ -1,0 +1,80 @@
+---
+- name: Initialize summary dictionary
+  ansible.builtin.set_fact:
+    _summary: {}
+
+- name: Build summary with UID
+  ansible.builtin.set_fact:
+    _summary: >-
+      {{
+        _summary | combine({
+          item.key: {
+            'uid': item.value[1] | int
+          }
+        }, recursive=True)
+      }}
+  loop: "{{ ansible_facts.getent_passwd | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.key in (_verify_users | selectattr('state', 'undefined') | map(attribute='name') | list)
+
+- name: Build summary with authorized_keys status
+  ansible.builtin.set_fact:
+    _summary: >-
+      {{
+        _summary | combine({
+          item.item.name: {
+            'authorized_keys': '✓' if item.stat.exists else '✗'
+          }
+        }, recursive=True)
+      }}
+  loop: "{{ _auth_key_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Build summary with sudoers status
+  ansible.builtin.set_fact:
+    _summary: >-
+      {{
+        _summary | combine({
+          item.item.name: {
+            'sudoers': '✓' if item.stat.exists else '✗'
+          }
+        }, recursive=True)
+      }}
+  loop: "{{ _sudoers_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Print verification header
+  ansible.builtin.debug:
+    msg: "VERIFICATION SUMMARY — {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}"
+
+- name: Print column headers
+  ansible.builtin.debug:
+    msg: "{{ '%-16s %-6s %-5s %-5s' | format('USER', 'UID', 'AUTH', 'SUDO') }}"
+
+- name: Print separator
+  ansible.builtin.debug:
+    msg: "{{ '──────────────────────────────────────────────────' }}"
+
+- name: Print summary rows
+  ansible.builtin.debug:
+    msg: >-
+      {{ '%-16s %-6s %-5s %-5s' | format(
+        item.name,
+        (_summary[item.name] | default({})).uid | default(item.state | default('absent')),
+        (_summary[item.name] | default({})).authorized_keys | default('n/a'),
+        (_summary[item.name] | default({})).sudoers | default('n/a')
+      ) }}
+  loop: "{{ _verify_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Print legend
+  ansible.builtin.debug:
+    msg: |-
+      AUTH = authorized_keys exists
+      SUDO = /etc/sudoers.d/USER exists
+      n/a  = not applicable
+      ✗    = FAIL

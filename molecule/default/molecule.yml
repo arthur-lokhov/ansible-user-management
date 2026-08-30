@@ -1,0 +1,48 @@
+---
+dependency:
+  name: galaxy
+  enabled: false
+
+driver:
+  name: vagrant
+  provider:
+    name: virtualbox
+
+platforms:
+  - name: debian12
+    box: bento/debian-12
+    memory: 2048
+    cpus: 2
+
+  - name: ubuntu2404
+    box: bento/ubuntu-24.04
+    memory: 2048
+    cpus: 2
+
+provisioner:
+  name: ansible
+
+  env:
+    ANSIBLE_VAULT_PASSWORD_FILE: .vault_pass
+
+  inventory:
+    host_vars:
+      localhost:
+        ansible_python_interpreter: "{{ lookup('env', 'MOLECULE_PYTHON') }}"
+
+  playbooks:
+    converge: converge.yml
+    verify: verify.yml
+
+scenario:
+  test_sequence:
+    - destroy
+    - syntax
+    - create
+    - converge
+    - idempotence
+    - verify
+    - destroy
+
+verifier:
+  name: ansible

@@ -1,0 +1,21 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars_files:
+    - vars/users.yml
+  tasks:
+    - name: Verify users
+      ansible.builtin.include_tasks: tasks/verify_users.yml
+
+    - name: Verify SSH authorized_keys
+      ansible.builtin.include_tasks: tasks/verify_ssh.yml
+
+    - name: Verify sudoers
+      ansible.builtin.include_tasks: tasks/verify_sudo.yml
+
+    - name: Verify SSHD drop-in
+      ansible.builtin.include_tasks: tasks/verify_sshd.yml
+
+    - name: Print summary
+      ansible.builtin.include_tasks: tasks/verify_summary.yml

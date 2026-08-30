@@ -1,0 +1,4 @@
+---
+- name: Apply gemsoft.user_management role
+  ansible.builtin.include_role:
+    name: gemsoft.user_management

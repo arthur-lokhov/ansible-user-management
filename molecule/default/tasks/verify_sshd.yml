@@ -1,0 +1,24 @@
+---
+- name: Stat sshd drop-in config
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d/99-ansible-users.conf
+  register: _sshd_stat
+
+- name: Verify sshd drop-in config exists
+  ansible.builtin.assert:
+    that:
+      - _sshd_stat.stat.exists
+    fail_msg: "SSHD — FAIL (drop-in config missing)"
+    success_msg: "SSHD — drop-in config ✓"
+    quiet: true
+
+- name: Slurp sshd config content
+  ansible.builtin.slurp:
+    src: /etc/ssh/sshd_config.d/99-ansible-users.conf
+  register: _sshd_config_content
+  when: _sshd_stat.stat.exists
+
+- name: Show sshd configuration
+  ansible.builtin.debug:
+    msg: "sshd drop-in:\n{{ _sshd_config_content.content | b64decode }}"
+  when: _sshd_config_content.skipped is not defined

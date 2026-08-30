@@ -1,0 +1,60 @@
+---
+user_management_users: []
+#   - name: ''                         # STRING  REQUIRED  Имя пользователя
+#     state: 'present'                 # STRING  present | absent
+#
+#     ***USER IDENTITY***
+#     uid: null                        # INT     omit      Числовой UID (системный — если omit)
+#     group: null                      # STRING  omit      Первичная группа (совпадает с name)
+#     groups: []                       # LIST    omit      Дополнительные группы (автосоздание)
+#     append: true                     # BOOL    true      false → заменить все группы
+#     home: ''                         # STRING  /home/x   Путь к домашнему каталогу
+#     home_create: true                # BOOL    true      Создавать домашний каталог
+#     password: ''                     # STRING  omit      Пароль (Ansible Vault + SHA-512)
+#     shell: '/bin/bash'               # STRING  /bin/bash  Оболочка пользователя
+#     system: false                    # BOOL    false     Является ли пользователь системным?
+#     comment: ''                      # STRING  omit      GECOS (дополнительное описание пользователя)
+#     expiry: ''                       # STRING  omit      Дата блокировки (YYYY-MM-DD)
+#     remove_home: false               # BOOL    false     Удалить home при state: absent
+#
+
+#
+#     ***SSH PUBLIC KEYS***
+#     ssh_public_keys: []              # LIST    —         Публичные ключи для authorized_keys
+#     authorized_keys_exclusive: false # BOOL    false     Удалить все ключи, кроме перечисленных (true)
+#     remove_ssh: false                # BOOL    false     Удалить .ssh при state: absent
+#
+#     ***SUDO***
+#     sudo: false                      # BOOL    false     ALL=(ALL:ALL) ALL
+#     sudo_commands:                   # LIST    []        Тонкие sudo-правила
+#       - command: /usr/bin/systemctl  # STRING  REQUIRED  Команда или ALL
+#         runas: 'ALL:ALL'             # STRING  ALL:ALL   От имени
+#         hosts: 'ALL'                 # STRING  ALL       Хосты (из sudoers, почти всегда ALL)
+#         nopasswd: false              # BOOL    false     NOPASSWD
+#         tags: ''                     # STRING  ''        Доп. тег (PASSWD, SETENV…)
+#     sudo_remove: false               # BOOL    false     Принудительно удалить sudoers.d/<username>
+
+# Режим authorized_keys по умолчанию (false — не удалять ключи вне списка)
+user_management_default_authorized_keys_exclusive: false
+
+# Писать /etc/ssh/sshd_config.d/99-ansible-users.conf
+user_management_sshd_config: false
+
+# Параметры sshd (ключ: значение). Значения по умолчанию — из /etc/ssh/sshd_config
+# на Debian/Ubuntu. Меняйте под свой дистрибутив.
+user_management_sshd:
+  PermitRootLogin: "without-password"
+  PasswordAuthentication: "yes"
+  PubkeyAuthentication: "yes"
+  AuthorizedKeysFile: ".ssh/authorized_keys"
+  ChallengeResponseAuthentication: "no"
+  UsePAM: "yes"
+  PrintMotd: "no"
+  AcceptEnv: "LANG LC_*"
+  # Subsystem не указываем — он уже есть в основном sshd_config
+
+# Директория для sudoers-файлов
+user_management_sudoers_dir: /etc/sudoers.d
+
+# Шаблон для authorized_keys (можно переопределить в проекте)
+user_management_authorized_keys_template: authorized_keys.j2

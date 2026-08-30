@@ -1,0 +1,7 @@
+# {{ ansible_managed }} — ansible-role-user-management
+# SSH daemon configuration snippet
+# Managed by Ansible — DO NOT EDIT MANUALLY
+
+{% for key, value in user_management_sshd.items() %}
+{{ key }} {{ value }}
+{% endfor %}

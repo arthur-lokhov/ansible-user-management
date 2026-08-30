@@ -1,0 +1,115 @@
+---
+- name: Validate GECOS comment has no colon
+  ansible.builtin.assert:
+    that:
+      - "':' not in (item.comment | default(''))"
+    fail_msg: >-
+      GECOS-комментарий для '{{ item.name }}' содержит двоеточие ':'.
+      Двоеточие запрещено в /etc/passwd GECOS-поле.
+    quiet: true
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.comment is defined
+    - item.comment | length > 0
+  tags: users
+
+- name: Validate expiry format
+  ansible.builtin.assert:
+    that:
+      - item.expiry is match('^\\d{4}-\\d{2}-\\d{2}$')
+    fail_msg: >-
+      expiry для '{{ item.name }}' должен быть в формате YYYY-MM-DD.
+    quiet: true
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.expiry is defined
+    - item.expiry | length > 0
+  tags: users
+
+- name: Validate password format (must be SHA-512 hash)
+  ansible.builtin.assert:
+    that:
+      - item.password is match('^\$[56y]\$')
+    fail_msg: >-
+      Пароль для '{{ item.name }}' должен быть хэшем ($5$, $6$ или $y$)
+      и передан через Ansible Vault.
+      Plain-text пароли запрещены.
+    quiet: true
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.password is defined
+    - item.password | length > 0
+  tags: users
+
+- name: Ensure supplementary groups exist
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ _supplementary_groups }}"
+  loop_control:
+    label: "{{ item }}"
+  vars:
+    _supplementary_groups: >-
+      {{
+        (
+          user_management_users
+          | rejectattr('state', 'defined')
+          | selectattr('groups', 'defined')
+          | map(attribute='groups')
+          | flatten
+        ) + (
+          user_management_users
+          | selectattr('state', 'defined')
+          | rejectattr('state', 'equalto', 'absent')
+          | selectattr('groups', 'defined')
+          | map(attribute='groups')
+          | flatten
+        )
+        | reject('equalto', '')
+        | unique
+        | list
+      }}
+  tags: users
+
+- name: Create or modify users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: "{{ item.state | default('present') }}"
+    uid: "{{ item.uid | default(omit) }}"
+    group: "{{ item.group | default(omit) }}"
+    groups: "{{ item.groups | default(omit) }}"
+    append: "{{ item.append | default(true) if item.groups is defined else omit }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    home: "{{ item.home | default('/home/' ~ item.name) }}"
+    create_home: "{{ item.home_create | default(true) }}"
+    password: "{{ _password }}"
+    system: "{{ item.system | default(false) }}"
+    comment: "{{ item.comment | default(omit) }}"
+    expires: >-
+      {{
+        (item.expiry | to_datetime('%Y-%m-%d')).timestamp() | int
+        if (item.expiry is defined and item.expiry | length > 0)
+        else omit
+      }}
+    remove: "{{ item.remove_home | default(false) }}"
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    _password: >-
+      {{
+        item.password
+        if (item.password is defined and item.password | length > 0)
+        else omit
+      }}
+  no_log: "{{ item.password is defined and item.password | length > 0 }}"
+  tags: users

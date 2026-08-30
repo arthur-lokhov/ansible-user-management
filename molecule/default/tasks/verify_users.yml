@@ -1,0 +1,141 @@
+---
+- name: Define expected user properties
+  ansible.builtin.set_fact:
+    _verify_users:
+      - name: basis
+        uid: 3001
+        groups: [basis]
+        home: /home/basis
+        check_auth: false
+        check_sudo: false
+      - name: grouped
+        uid: 3002
+        groups: [grouped, docker, devops]
+        home: /home/grouped
+        check_auth: false
+        check_sudo: false
+      - name: sshuser
+        uid: 3003
+        groups: [sshuser]
+        home: /home/sshuser
+        check_auth: true
+        check_sudo: false
+      - name: admin
+        uid: 3004
+        groups: [admin, sudo]
+        home: /home/admin
+        check_auth: true
+        check_sudo: true
+      - name: opuser
+        uid: 3005
+        groups: [opuser]
+        home: /home/opuser
+        check_auth: true
+        check_sudo: true
+      - name: myapp
+        uid: 3010
+        groups: [myapp]
+        home: /nonexistent
+        check_auth: false
+        check_sudo: false
+      - name: tobedeleted
+        uid: 3020
+        state: absent
+        check_auth: false
+        check_sudo: false
+      - name: sudorevoke
+        uid: 3021
+        groups: [sudorevoke]
+        home: /home/sudorevoke
+        check_auth: true
+        check_sudo: false
+
+- name: Get all users from system
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Get supplementary groups for expected users
+  ansible.builtin.command:
+    cmd: "groups {{ item.name }}"
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _user_groups
+  changed_when: false
+  failed_when: false
+
+- name: Verify users exist
+  ansible.builtin.assert:
+    that:
+      - item.name in ansible_facts.getent_passwd
+    fail_msg: "USER {{ item.name }} — not found"
+    success_msg: "USER {{ item.name }} — uid={{ ansible_facts.getent_passwd[item.name][1] | int }} ✓"
+    quiet: true
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Verify UID
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd[item.name][1] | int == item.uid
+    fail_msg: "USER {{ item.name }} — FAIL uid (expected {{ item.uid }})"
+    quiet: true
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Verify home directory
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd[item.name][4] == item.home
+    fail_msg: "USER {{ item.name }} — FAIL home (expected {{ item.home }})"
+    quiet: true
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Verify myapp shell
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd['myapp'][5] == '/usr/sbin/nologin'
+    fail_msg: "USER myapp — FAIL shell (expected /usr/sbin/nologin)"
+    quiet: true
+
+- name: Verify myapp home is /nonexistent
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.getent_passwd['myapp'][4] == '/nonexistent'
+    fail_msg: "USER myapp — FAIL home (expected /nonexistent)"
+    quiet: true
+
+- name: Build groups lookup dict
+  ansible.builtin.set_fact:
+    _groups_lookup: >-
+      {{
+        _groups_lookup | default({}) | combine({
+          item.item.name: item.stdout | default('')
+        })
+      }}
+  loop: "{{ _user_groups.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stdout is defined
+
+- name: Verify groups
+  ansible.builtin.assert:
+    that:
+      - "item.groups | sort == (_groups_lookup[item.name] | default('') | regex_replace('^.*: ', '') | trim | split(' ') | sort)"
+    fail_msg: "USER {{ item.name }} — FAIL groups (expected {{ item.groups }})"
+    quiet: true
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | rejectattr('groups', 'undefined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Verify tobedeleted does NOT exist
+  ansible.builtin.assert:
+    that:
+      - "'tobedeleted' not in ansible_facts.getent_passwd"
+    fail_msg: "USER tobedeleted — FAIL (should be absent)"
+    success_msg: "USER tobedeleted — absent ✓"
+    quiet: true

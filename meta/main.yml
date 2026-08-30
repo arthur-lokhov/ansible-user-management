@@ -1,0 +1,35 @@
+---
+galaxy_info:
+  namespace: gemsoft
+  role_name: user_management
+  author: Arthur Lokhov <lohovap@gemsoft.ru>
+  description: Manage Unix users, SSH keys, authorized_keys, and sudo privileges on Linux systems
+  company: gemsoft.ru
+  license: MIT
+  min_ansible_version: "2.10"
+
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+    - name: Astra Linux
+      versions:
+        - all
+
+  galaxy_tags:
+    - users
+    - user
+    - ssh
+    - sudo
+    - sudoers
+    - sshd
+    - system
+    - security
+    - accounts
+    - astra
+    - linux
+
+dependencies: []

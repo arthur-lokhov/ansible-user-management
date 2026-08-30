@@ -1,0 +1,61 @@
+---
+user_management_users:
+  # Базовый пользователь
+  - name: basis
+    uid: 3001
+
+  # Пользователь с дополнительными группами
+  - name: grouped
+    uid: 3002
+    groups:
+      - docker
+      - devops
+
+  # Пользователь только с SSH-ключами (authorized_keys)
+  - name: sshuser
+    uid: 3003
+    ssh_public_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFLNp+D9kdWfnNelTCDJLmVP7w9fFAHVLBWkvvxOOQRR molecule-test@opencode"
+
+  # Полный административный доступ
+  - name: admin
+    uid: 3004
+    groups:
+      - sudo
+    ssh_public_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFLNp+D9kdWfnNelTCDJLmVP7w9fFAHVLBWkvvxOOQRR molecule-test@opencode"
+    sudo: true
+
+  # Ограниченный sudo через команды
+  - name: opuser
+    uid: 3005
+    ssh_public_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFLNp+D9kdWfnNelTCDJLmVP7w9fFAHVLBWkvvxOOQRR molecule-test@opencode"
+    sudo_commands:
+      - command: /usr/bin/systemctl
+        nopasswd: true
+
+  # Сервисный пользователь
+  - name: myapp
+    uid: 3010
+    system: true
+    home: /nonexistent
+    home_create: false
+    shell: /usr/sbin/nologin
+
+  # Удаляемый пользователь
+  - name: tobedeleted
+    uid: 3020
+    ssh_public_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFLNp+D9kdWfnNelTCDJLmVP7w9fFAHVLBWkvvxOOQRR molecule-test@opencode"
+    sudo: true
+    state: absent
+    remove_home: true
+
+  # Отзыв sudo
+  - name: sudorevoke
+    uid: 3021
+    ssh_public_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFLNp+D9kdWfnNelTCDJLmVP7w9fFAHVLBWkvvxOOQRR molecule-test@opencode"
+    sudo: true
+    sudo_remove: true

@@ -1,0 +1,7 @@
+---
+# Срабатывает только при изменении /etc/ssh/sshd_config.d/99-ansible-users.conf.
+- name: Restart sshd
+  ansible.builtin.service:
+    name: ssh
+    state: restarted
+  when: ansible_facts.service_mgr == 'systemd'

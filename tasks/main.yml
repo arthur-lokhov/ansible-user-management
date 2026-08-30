@@ -1,0 +1,38 @@
+---
+- name: Validate every user has a name
+  ansible.builtin.assert:
+    that:
+      - item.name is defined
+      - item.name | string | length > 0
+    fail_msg: >-
+      Каждый элемент user_management_users должен быть словарём с непустым полем 'name'.
+    quiet: true
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name | default('<missing name>') }}"
+  tags: [users, ssh, sudo]
+
+- name: Validate no duplicate usernames
+  ansible.builtin.assert:
+    that:
+      - user_management_users | map(attribute='name') | unique | list | length == user_management_users | map(attribute='name') | list | length
+    fail_msg: >-
+      В user_management_users найдены дубликаты имён.
+      Все имена: {{ user_management_users | map(attribute='name') | list }}
+    quiet: true
+  tags: [users, ssh, sudo]
+
+- name: Manage users
+  ansible.builtin.include_tasks: users.yml
+  when: user_management_users | length > 0
+  tags: users
+
+- name: Manage SSH configuration
+  ansible.builtin.include_tasks: ssh.yml
+  when: user_management_users | length > 0
+  tags: ssh
+
+- name: Manage sudo rules
+  ansible.builtin.include_tasks: sudo.yml
+  when: user_management_users | length > 0
+  tags: sudo

@@ -1,0 +1,77 @@
+---
+- name: Validate ssh_public_keys is a list when defined
+  ansible.builtin.assert:
+    that:
+      - item.ssh_public_keys is not string
+    fail_msg: >-
+      ssh_public_keys для '{{ item.name }}' должен быть списком, а не строкой.
+    quiet: true
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.ssh_public_keys is defined
+  tags: ssh
+
+- name: Ensure .ssh directory exists
+  ansible.builtin.file:
+    path: "{{ item.home | default('/home/' ~ item.name) }}/.ssh"
+    state: directory
+    owner: "{{ item.name }}"
+    group: "{{ item.group | default(item.name) }}"
+    mode: "0700"
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'present'
+    - item.ssh_public_keys | default([]) | length > 0
+  tags: ssh
+
+- name: Install authorized_keys
+  ansible.builtin.template:
+    src: "{{ user_management_authorized_keys_template }}"
+    dest: "{{ item.home | default('/home/' ~ item.name) }}/.ssh/authorized_keys"
+    owner: "{{ item.name }}"
+    group: "{{ item.group | default(item.name) }}"
+    mode: "0600"
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    user_authorized_keys: "{{ item.ssh_public_keys | default([]) }}"
+    user_authorized_keys_exclusive: >-
+      {{
+        item.authorized_keys_exclusive
+        | default(user_management_default_authorized_keys_exclusive)
+      }}
+  when:
+    - item.state | default('present') == 'present'
+    - item.ssh_public_keys | default([]) | length > 0
+  tags: ssh
+
+- name: Remove .ssh directory on user deletion
+  ansible.builtin.file:
+    path: "{{ item.home | default('/home/' ~ item.name) }}/.ssh"
+    state: absent
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.state | default('present') == 'absent'
+    - item.remove_ssh | default(false)
+    - item.name != 'root'
+  tags: ssh
+
+- name: Configure sshd drop-in
+  ansible.builtin.template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config.d/99-ansible-users.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: sshd -t -f %s
+  notify: Restart sshd
+  when: user_management_sshd_config | bool
+  tags: ssh

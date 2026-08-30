@@ -1,0 +1,80 @@
+---
+- name: Stat authorized_keys for users with SSH
+  ansible.builtin.stat:
+    path: "{{ item.home }}/.ssh/authorized_keys"
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | selectattr('check_auth') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _auth_key_stat
+
+- name: Verify authorized_keys exist
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists | default(false)
+    fail_msg: "SSH {{ item.item.name }} — FAIL (authorized_keys missing)"
+    success_msg: "SSH {{ item.item.name }} — authorized_keys ✓"
+    quiet: true
+  loop: "{{ _auth_key_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Stat .ssh for users WITHOUT SSH
+  ansible.builtin.stat:
+    path: "{{ item.home }}/.ssh"
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | rejectattr('check_auth') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _dotssh_stat
+  failed_when: false
+  when: item.home != '/nonexistent'
+
+- name: Verify .ssh does NOT exist for non-SSH users
+  ansible.builtin.assert:
+    that:
+      - not (item.stat | default({})).exists | default(false)
+    fail_msg: "SSH {{ item.item.name }} — FAIL (.ssh should not exist)"
+    success_msg: "SSH {{ item.item.name }} — no .ssh ✓"
+    quiet: true
+  loop: "{{ _dotssh_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.item.home != '/nonexistent'
+
+- name: Copy private test key to temp location
+  ansible.builtin.copy:
+    src: files/test_key_ed25519
+    dest: /tmp/molecule_test_key
+    mode: "0600"
+    owner: root
+    group: root
+
+- name: Test SSH connectivity via 127.0.0.1
+  ansible.builtin.command:
+    cmd: >-
+      ssh -o StrictHostKeyChecking=no -o BatchMode=yes
+      -o UserKnownHostsFile=/dev/null
+      -i /tmp/molecule_test_key
+      {{ item.name }}@127.0.0.1
+      whoami
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | selectattr('check_auth') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _ssh_connect
+  changed_when: false
+  failed_when: false
+
+- name: Verify SSH connection succeeded
+  ansible.builtin.assert:
+    that:
+      - item.stdout | trim == item.item.name
+    fail_msg: "SSH {{ item.item.name }} — FAIL (cannot connect via SSH)"
+    success_msg: "SSH {{ item.item.name }} — connectivity ✓"
+    quiet: true
+  loop: "{{ _ssh_connect.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Clean up private key
+  ansible.builtin.file:
+    path: /tmp/molecule_test_key
+    state: absent

@@ -1,0 +1,7 @@
+# {{ ansible_managed }} — ansible-role-user-management
+# Authorized keys for user {{ item.name }}
+# Managed by Ansible — DO NOT EDIT MANUALLY
+
+{% for key in user_authorized_keys %}
+{{ key }}
+{% endfor %}

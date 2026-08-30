@@ -1,0 +1,62 @@
+---
+- name: Stat sudoers files for users with sudo
+  ansible.builtin.stat:
+    path: "/etc/sudoers.d/{{ item.name }}"
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | selectattr('check_sudo') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _sudoers_stat
+
+- name: Verify sudoers files exist
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists | default(false)
+    fail_msg: "SUDO {{ item.item.name }} — FAIL (sudoers file missing)"
+    success_msg: "SUDO {{ item.item.name }} — sudoers ✓"
+    quiet: true
+  loop: "{{ _sudoers_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Slurp sudoers content for marker check
+  ansible.builtin.slurp:
+    src: "{{ item.stat.path }}"
+  loop: "{{ _sudoers_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: _sudoers_content
+  when:
+    - item.stat is defined
+    - item.stat.exists
+
+- name: Verify sudoers marker
+  ansible.builtin.assert:
+    that:
+      - "'ansible-role-user-management' in (item.content | b64decode)"
+    fail_msg: "SUDO {{ item.item.item.name }} — FAIL (missing role marker)"
+    success_msg: "SUDO {{ item.item.item.name }} — marker ✓"
+    quiet: true
+  loop: "{{ _sudoers_content.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+  when:
+    - item.content is defined
+
+- name: Stat sudoers for users WITHOUT sudo
+  ansible.builtin.stat:
+    path: "/etc/sudoers.d/{{ item.name }}"
+  loop: "{{ _verify_users | selectattr('state', 'undefined') | rejectattr('check_sudo') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _sudoers_absent_stat
+
+- name: Verify sudoers files do NOT exist for non-sudo users
+  ansible.builtin.assert:
+    that:
+      - not item.stat.exists | default(false)
+    fail_msg: "SUDO {{ item.item.name }} — FAIL (sudoers file should not exist)"
+    success_msg: "SUDO {{ item.item.name }} — no sudoers ✓"
+    quiet: true
+  loop: "{{ _sudoers_absent_stat.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Managed by ansible-role-user-management
+# Sudo rules for user {{ item.name }}
+
+{% if user_sudo and (user_sudo_commands | length == 0) %}
+{{ item.name }} ALL=(ALL:ALL) ALL
+{% endif %}
+
+{% for rule in user_sudo_commands %}
+{% set command = rule.command | trim %}
+{% set runas = rule.runas | default('ALL:ALL') %}
+{% set hosts = rule.hosts | default('ALL') %}
+{% set nopasswd = 'NOPASSWD:' if rule.nopasswd | default(false) else '' %}
+{% set tags_raw = (rule.tags | default('')) | trim %}
+{% set tag_parts = [] %}
+{% for token in tags_raw.split() %}
+{% if not token.endswith(':') %}
+{% set _ = tag_parts.append(token ~ ':') %}
+{% else %}
+{% set _ = tag_parts.append(token) %}
+{% endif %}
+{% endfor %}
+{% set tags_out = tag_parts | join(' ') %}
+{% set prefix = (tags_out ~ ' ' ~ nopasswd) | trim %}
+{{ item.name }} {{ hosts }}=({{ runas }}) {% if prefix %}{{ prefix }} {% endif %}{{ command }}
+{% endfor %}
